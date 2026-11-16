@@ -14,7 +14,11 @@ import numpy as np
 
 from ._camera import configure_camera_enhanced
 from ._config import VALID_IMAGE_FORMATS, ScalarBarConfig, VisualizationConfig
-from ._environment import get_system_info, validate_output_filename
+from ._environment import (
+    get_system_info,
+    is_running_in_notebook,
+    validate_output_filename,
+)
 from ._mesh import MeshHandler, add_mesh_to_plotter
 from ._plotter import PlotterManager, add_geographic_context_enhanced
 
@@ -410,9 +414,12 @@ def map_single_frame(
         # Cleanup resources
         if plotter is not None:
             try:
-                plotter.close()
-                if pConfig.verbose:
-                    logger.debug("Plotter resources cleaned up")
+                # Do not close plotter immediately in interactive notebook mode,
+                # as Trame requires the active plotter scene to stream to browser.
+                if sFilename_out is not None or not is_running_in_notebook():
+                    plotter.close()
+                    if pConfig.verbose:
+                        logger.debug("Plotter resources cleaned up")
             except Exception as e:
                 logger.warning(f"Error during plotter cleanup: {e}")
 

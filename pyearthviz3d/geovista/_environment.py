@@ -22,20 +22,13 @@ def is_running_in_notebook() -> bool:
         and verifies that we're actually in a notebook context (not just IPython shell).
     """
     try:
-        # Check for IPython/Jupyter kernel modules
-        in_notebook = "ipykernel" in sys.modules or "IPython" in sys.modules
-        if in_notebook:
-            # Additional check: verify we're actually in a notebook, not just IPython
-            try:
-                from IPython import get_ipython
+        from IPython import get_ipython
 
-                ipython = get_ipython()
-                in_notebook = ipython is not None and "IPKernelApp" in str(
-                    type(ipython)
-                )
-            except (ImportError, AttributeError):
-                in_notebook = False
-        return in_notebook
+        shell = get_ipython()
+        if shell is None:
+            return False
+        shell_class = shell.__class__.__name__
+        return "ZMQInteractiveShell" in shell_class or "Shell" in shell_class
     except Exception:
         return False
 
@@ -148,8 +141,22 @@ def setup_xvfb_if_needed(force_xvfb: bool = False, verbose: bool = False) -> boo
         if verbose:
             logger.info("🖥️ Setting up Xvfb for headless environment...")
 
-        # Start xvfb using PyVista
-        pv.start_xvfb()
+        # Start xvfb using PyVista or system Xvfb fallback
+        if hasattr(pv, "start_xvfb"):
+            pv.start_xvfb()
+        else:
+            import shutil
+            import subprocess
+
+            if shutil.which("Xvfb"):
+                subprocess.Popen(
+                    ["Xvfb", ":99", "-screen", "0", "1024x768x24"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                os.environ["DISPLAY"] = ":99"
+            else:
+                raise RuntimeError("Xvfb binary not found in system PATH")
 
         if verbose:
             logger.info("✅ Xvfb started successfully")
